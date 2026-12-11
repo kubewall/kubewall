@@ -20,6 +20,20 @@ const (
 	InClusterKey         = "incluster"
 )
 
+// Namespace scope modes for --namespace-scope.
+const (
+	// NamespaceScopeAuto restricts a cluster's informers to the kubeconfig
+	// context namespace only when the current identity cannot list resources
+	// cluster-wide. Identities with cluster-wide access keep the old behaviour.
+	NamespaceScopeAuto = "auto"
+	// NamespaceScopeOff always uses cluster-wide informers.
+	NamespaceScopeOff = "off"
+)
+
+// NamespaceScopeMode is set from --namespace-scope (or
+// KUBEWALL_NAMESPACE_SCOPE) before any cluster is loaded.
+var NamespaceScopeMode = NamespaceScopeAuto
+
 type Env struct {
 	KubeConfigs []KubeConfig `json:"kubeconfigs"`
 }

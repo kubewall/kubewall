@@ -59,6 +59,9 @@ func newEndpointsHandler(ctx context.Context, config, cluster string, container 
 			QueryConfig:      config,
 			QueryCluster:     cluster,
 			InformerCacheKey: fmt.Sprintf("%s-%s-endpointsInformer", config, cluster),
+			// The handler lists EndpointSlices but presents them as Endpoints.
+			InformerGroup:    "discovery.k8s.io",
+			InformerResource: "endpointslices",
 			TransformFunc:    transformItems,
 		},
 	}

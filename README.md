@@ -128,6 +128,7 @@ Flags:
       --k8s-client-qps int     maximum QPS to the master from client (default 100)
       --keyFile string         absolute path to key file
   -l, --listen string          IP and port to listen on (e.g., 127.0.0.1:7080 or :7080) (default "127.0.0.1:7080")
+      --namespace-scope string Namespace scope mode: auto restricts informers to the kubeconfig context namespace when cluster-wide list is denied; off always watches cluster-wide (default "auto")
       --no-open-browser        Do not open the default browser
 ```
 
@@ -182,6 +183,41 @@ kubewall --listen :7080
 kubewall --listen 192.168.1.10:8080
 ```
 > Useful when exposing kubewall to a known private subnet or container network.
+
+### 🧩 Namespace-scoped mode (limited RBAC)
+
+By default kubewall watches resources cluster-wide, which requires an identity
+that can `list`/`watch` them at cluster scope (the Helm chart binds its service
+account to `cluster-admin`).
+
+If you use a kubeconfig context or service account that only has permissions in
+one namespace, kubewall detects it and automatically restricts its informers to
+that namespace:
+
+```shell
+kubewall                        # auto (default)
+kubewall --namespace-scope=off  # always watch cluster-wide
+KUBEWALL_NAMESPACE_SCOPE=off kubewall
+```
+
+How `auto` works:
+
+1. On the first request for a cluster, kubewall checks whether the current
+   identity can `list pods` at cluster scope.
+2. If it can, nothing changes: informers watch every namespace.
+3. If it cannot and the context (or the mounted service-account namespace when
+   running in-cluster) has a namespace, kubewall watches namespaced resources
+   only in that namespace. Make sure the context selects one, for example with
+   `kubectl config set-context --current --namespace=<namespace>`.
+4. Independently of the namespace decision, every resource kind is checked
+   with a `SelfSubjectAccessReview` when its informer starts; kinds the
+   identity cannot read are skipped with a single warning instead of retrying
+   forever, and their pages render as empty lists.
+
+> [!NOTE]
+> Cluster-scoped resources (nodes, persistent volumes, storage classes, CRDs,
+> cluster roles, priority/runtime classes, ...) remain invisible in
+> namespace-scoped mode unless the identity is also allowed to read them.
 
 ## :man_technologist: Developers
 

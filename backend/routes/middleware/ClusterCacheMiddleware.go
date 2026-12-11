@@ -71,6 +71,10 @@ func ClusterCacheMiddleware(container container.Container) echo.MiddlewareFunc {
 			// The guard lives in base so a config reload can clear it alongside
 			// the handler registry it gates.
 			base.ClusterInit(fmt.Sprintf("%s-%s", config, cluster), func() {
+				// Scope informers before anything registers or starts one:
+				// namespace-restricted identities would otherwise watch
+				// cluster-wide and get forbidden on every reflector retry.
+				helpers.ResolveNamespaceScope(container, config, cluster)
 				helpers.CacheAllResources(container, config, cluster)
 				loadAllInformerOfCluster(config, cluster, container)
 			})

@@ -26,6 +26,8 @@ func init() {
 	rootCmd.PersistentFlags().Int("k8s-client-qps", 100, "maximum QPS to the master from client")
 	rootCmd.PersistentFlags().Int("k8s-client-burst", 200, "Maximum burst for throttle")
 	rootCmd.PersistentFlags().Bool("no-open-browser", false, "Do not open the default browser")
+	rootCmd.PersistentFlags().String("namespace-scope", config.NamespaceScopeAuto,
+		"namespace scope mode: auto restricts informers to the kubeconfig context namespace when cluster-wide list is denied; off always watches cluster-wide")
 }
 
 var rootCmd = &cobra.Command{
@@ -89,6 +91,17 @@ func Serve(cmd *cobra.Command) error {
 		return err
 	}
 
+	namespaceScope, err := cmd.Flags().GetString("namespace-scope")
+	if err != nil {
+		return err
+	}
+	if !cmd.Flags().Changed("namespace-scope") {
+		if envScope := strings.TrimSpace(os.Getenv("KUBEWALL_NAMESPACE_SCOPE")); envScope != "" {
+			namespaceScope = envScope
+		}
+	}
+	config.NamespaceScopeMode = normalizeNamespaceScope(namespaceScope)
+
 	isSecure := certFile != "" || keyFile != ""
 
 	cfg := config.NewAppConfig(Version, listenAddr, k8sClientQPS, k9sClientBurst, isSecure)
@@ -131,6 +144,16 @@ func Serve(cmd *cobra.Command) error {
 	}
 
 	return <-errCh
+}
+
+// normalizeNamespaceScope maps the flag/env value to a supported mode. Unknown
+// values fall back to auto, which is also the historical cluster-wide behaviour
+// for identities that can read the whole cluster.
+func normalizeNamespaceScope(value string) string {
+	if strings.EqualFold(strings.TrimSpace(value), config.NamespaceScopeOff) {
+		return config.NamespaceScopeOff
+	}
+	return config.NamespaceScopeAuto
 }
 
 // waitForServerStart blocks until the server's listener has successfully

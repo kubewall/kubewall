@@ -2,6 +2,10 @@ package config
 
 import (
 	"fmt"
+	"os"
+	"strings"
+	"sync"
+
 	"github.com/charmbracelet/log"
 	apiextensionsclientset "k8s.io/apiextensions-apiserver/pkg/client/clientset/clientset"
 	apiextensionsinformers "k8s.io/apiextensions-apiserver/pkg/client/informers/externalversions"
@@ -15,8 +19,11 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	metricsclient "k8s.io/metrics/pkg/client/clientset/versioned"
-	"sync"
 )
+
+// serviceAccountNamespaceFile holds the namespace of the service account the
+// process runs as when kubewall is deployed inside a cluster.
+const serviceAccountNamespaceFile = "/var/run/secrets/kubernetes.io/serviceaccount/namespace"
 
 type KubeConfigInfo struct {
 	Name         string              `json:"name"`
@@ -39,6 +46,12 @@ type Cluster struct {
 	DynamicInformerFactory   dynamicinformer.DynamicSharedInformerFactory `json:"-"`
 	MetricClient             *metricsclient.Clientset                     `json:"-"`
 	mu                       sync.Mutex                                   `json:"-"`
+
+	// WatchNamespace is non-empty when this cluster's namespaced informers
+	// were restricted to a single namespace (see
+	// ScopeInformerFactoriesToNamespace). It is process-local state, never
+	// part of the config file.
+	WatchNamespace string `json:"-"`
 
 	// stopCh bounds the lifetime of every informer started for this cluster.
 	// Informer factories are started with it instead of a never-closing channel
@@ -92,6 +105,42 @@ func (c *Cluster) GetExtensionInformerFactory() apiextensionsinformers.SharedInf
 	return c.ExtensionInformerFactory
 }
 
+// GetWatchNamespace returns the namespace this cluster's namespaced informers
+// are scoped to, or "" when they watch every namespace.
+func (c *Cluster) GetWatchNamespace() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.WatchNamespace
+}
+
+// ScopeInformerFactoriesToNamespace rebuilds the typed and dynamic informer
+// factories so every namespaced resource is only listed and watched inside
+// namespace. Cluster-scoped resources keep their cluster-wide watches.
+//
+// It must run before any informer is registered or started: handlers obtain
+// their informer from the factory at construction time, and a factory that is
+// already running cannot be swapped. Callers guard this by invoking it from the
+// one-time cluster initialisation path.
+func (c *Cluster) ScopeInformerFactoriesToNamespace(namespace string) {
+	if namespace == "" {
+		return
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.WatchNamespace == namespace {
+		return
+	}
+
+	c.WatchNamespace = namespace
+	c.SharedInformerFactory = informers.NewSharedInformerFactoryWithOptions(
+		c.ClientSet, 0, informers.WithNamespace(namespace))
+	c.DynamicInformerFactory = dynamicinformer.NewFilteredDynamicSharedInformerFactory(
+		c.DynamicClient, 0, namespace, nil)
+}
+
 func (c *Cluster) GetMetricClient() *metricsclient.Clientset {
 	return c.MetricClient
 }
@@ -123,6 +172,7 @@ func LoadInClusterConfig() (KubeConfigInfo, error) {
 		return KubeConfigInfo{}, err
 	}
 	kubeConfig.Name = InClusterKey
+	kubeConfig.Namespace = inClusterNamespace()
 	newConfig := KubeConfigInfo{
 		Name:         InClusterKey,
 		AbsolutePath: "",
@@ -132,6 +182,16 @@ func LoadInClusterConfig() (KubeConfigInfo, error) {
 		},
 	}
 	return newConfig, nil
+}
+
+// inClusterNamespace returns the namespace the pod runs in, read from the
+// mounted service account. It is empty when kubewall runs outside a cluster.
+func inClusterNamespace() string {
+	content, err := os.ReadFile(serviceAccountNamespaceFile)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(content))
 }
 
 func LoadK8ConfigFromFile(path string) (map[string]*Cluster, error) {

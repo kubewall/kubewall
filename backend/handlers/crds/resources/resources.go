@@ -18,6 +18,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic/dynamicinformer"
+	"k8s.io/client-go/tools/cache"
 )
 
 const (
@@ -63,7 +65,17 @@ func NewUnstructuredHandler(ctx context.Context, config, cluster, kind, group, v
 }
 
 func newUnstructuredHandler(ctx context.Context, config, cluster, kind, group, version, resource string, container container.Container) *UnstructuredHandler {
-	informer := container.DynamicSharedInformerFactory(config, cluster).ForResource(schema.GroupVersionResource{Group: group, Version: version, Resource: resource}).Informer()
+	gvr := schema.GroupVersionResource{Group: group, Version: version, Resource: resource}
+
+	// A namespace-scoped dynamic factory would request cluster-scoped custom
+	// resources under a namespace URL. Build the informer directly so the
+	// namespace only applies when discovery says the CR is namespaced.
+	watchNamespace := metav1.NamespaceAll
+	if found, ok := helpers.FindResourceByGroupResource(container, config, cluster, group, resource); ok && found.Namespaced {
+		watchNamespace = helpers.WatchNamespace(container, config, cluster)
+	}
+	informer := dynamicinformer.NewFilteredDynamicInformer(
+		container.DynamicClient(config, cluster), gvr, watchNamespace, 0, cache.Indexers{}, nil).Informer()
 	informer.SetTransform(helpers.StripUnusedFields)
 
 	handler := &UnstructuredHandler{
@@ -74,7 +86,12 @@ func newUnstructuredHandler(ctx context.Context, config, cluster, kind, group, v
 			QueryConfig:      config,
 			QueryCluster:     cluster,
 			InformerCacheKey: fmt.Sprintf("%s-%s-%s-%s-%s-%s", config, cluster, group, version, resource, kind),
-			TransformFunc:    transformItems,
+			// Kind can be ambiguous across API groups, so the authorization
+			// gate is given the exact group/resource the informer watches.
+			InformerGroup:         group,
+			InformerResource:      resource,
+			StartInformerDirectly: true,
+			TransformFunc:         transformItems,
 		},
 	}
 

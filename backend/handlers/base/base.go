@@ -33,6 +33,18 @@ type BaseHandler struct {
 	QueryCluster     string
 	InformerCacheKey string
 
+	// InformerGroup and InformerResource identify the resource the informer
+	// actually watches when it cannot be derived from Kind alone (custom
+	// resources, EndpointSlices presented as Endpoints). They feed the
+	// authorization gate. Empty values fall back to a Kind lookup.
+	InformerGroup    string
+	InformerResource string
+
+	// StartInformerDirectly runs Informer itself instead of starting the
+	// shared dynamic factory. Custom resources use a standalone informer so a
+	// cluster-scoped CR is not accidentally requested under a namespace.
+	StartInformerDirectly bool
+
 	TransformFunc func([]any, *BaseHandler) ([]byte, error)
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/kubewall/kubewall/backend/handlers/helpers"
 	"github.com/labstack/echo/v5"
 	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type NamespacesHandler struct {
@@ -62,6 +63,19 @@ func newNamespacesHandler(ctx context.Context, config, cluster string, container
 		},
 	}
 	cache := base.ResourceEventHandler[*v1.Namespace](&handler.BaseHandler)
+
+	// In namespace-scoped mode the identity usually cannot list namespaces
+	// cluster-wide. Seed the store with the watched namespace so the UI's
+	// namespace filter and details page still have one usable entry.
+	if !helpers.CanListWatchKind(container, config, cluster, "Namespace") {
+		if namespace := helpers.WatchNamespace(container, config, cluster); namespace != "" {
+			_ = informer.GetStore().Add(&v1.Namespace{
+				ObjectMeta: metav1.ObjectMeta{Name: namespace, CreationTimestamp: metav1.Now()},
+				Status:     v1.NamespaceStatus{Phase: v1.NamespaceActive},
+			})
+		}
+	}
+
 	handler.BaseHandler.StartInformer(cache)
 	handler.BaseHandler.WaitForSync(ctx)
 	return handler
