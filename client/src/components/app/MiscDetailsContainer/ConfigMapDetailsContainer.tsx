@@ -31,15 +31,25 @@ const ConfigMapDetailsContainer = memo(function () {
                     const singleLine = !(data[key] || '').replace(/\n$/, '').includes('\n');
 
                     return (
-                      <div key={key} className={`py-1.5 border-b last:border-b-0 border-dashed flex flex-row ${singleLine ? 'items-center' : ''}`}>
-                        <div className="pl-4 text-sm basis-1/4">{key}</div>
-                        <div className="flex flex-row text-sm font-normal basis-3/4 group/item">
-                          <div className="break-all basis-[97%] ">
+                      <div key={key} className={`py-1.5 border-b last:border-b-0 border-dashed flex flex-row group/item ${singleLine ? 'items-center' : 'items-start'}`}>
+                        <div className="pl-4 text-sm basis-1/4 flex items-center gap-2">
+                          <span className="break-all">{key}</span>
+                          <CopyToClipboard
+                            val={key}
+                            label={`Copy key ${key}`}
+                            className="invisible group-hover/item:visible"
+                          />
+                        </div>
+                        <div className="flex flex-row text-sm font-normal basis-3/4">
+                          <div className="min-w-0 flex-1 break-all ">
                             <CodeBlock value={data[key] || ''} fileName={key} />
                           </div>
-                          <div className="basis-[3%] group/edit invisible group-hover/item:visible flex items-center">
+                          {/* Tall (multi-line) values: pin the copy button to the
+                              first line instead of centring it on the whole block. */}
+                          <div className={`shrink-0 invisible group-hover/item:visible flex justify-end pl-2 ${singleLine ? 'items-center' : 'items-start pt-1.5'}`}>
                             <CopyToClipboard
                               val={data[key] || ''}
+                              label={`Copy value of ${key}`}
                             />
                           </div>
                         </div>
