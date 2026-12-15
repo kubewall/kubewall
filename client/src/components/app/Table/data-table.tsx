@@ -89,6 +89,11 @@ const describeNamespaces = (namespaces: string[]) => {
   return `${namespaces.length} selected namespaces`;
 };
 
+const sameNamespaceFilter = (value: unknown, namespaces: string[]) =>
+  Array.isArray(value)
+  && value.length === namespaces.length
+  && value.every((namespace, index) => namespace === namespaces[index]);
+
 export function DataTable<TData, TValue>({
   columns,
   data,
@@ -126,6 +131,21 @@ export function DataTable<TData, TValue>({
       setGlobalFilter(searchString);
     }
   }, [followsToolbarFilters, searchString]);
+  // The default namespace may arrive after the table has mounted (cluster
+  // metadata is fetched asynchronously), and the toolbar can change it too.
+  // Keep the table's column filter in step with the shared namespace filter.
+  useEffect(() => {
+    if (!followsToolbarFilters) return;
+    setColumnFilters((prev) => {
+      const existing = prev.find((filter) => filter.id === 'Namespace');
+      if (selectedNamespace.length === 0) {
+        return existing ? prev.filter((filter) => filter.id !== 'Namespace') : prev;
+      }
+      if (sameNamespaceFilter(existing?.value, selectedNamespace)) return prev;
+      const rest = existing ? prev.filter((filter) => filter.id !== 'Namespace') : prev;
+      return [...rest, { id: 'Namespace', value: [...selectedNamespace] }];
+    });
+  }, [followsToolbarFilters, selectedNamespace]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
   const rowSearchIndex = useMemo(() => buildRowSearchIndex(data, columns), [data, columns]);
