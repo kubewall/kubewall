@@ -122,6 +122,7 @@ import {
 import { CreateTable } from "@/components/app/Common/Hooks/Table";
 import { useArrivalCue } from '@/hooks/use-sound';
 import { useClusterConnectionRefresh } from '@/hooks/use-cluster-connection-refresh';
+import { useDefaultNamespaceFilter } from '@/hooks/use-default-namespace-filter';
 import FourOFourError from "@/components/app/Errors/404Error";
 import PageWithTerminal from "@/components/app/Layout/PageWithTerminal";
 import { RootState } from "@/redux/store";
@@ -214,6 +215,8 @@ export function KwList() {
   const { cluster, resourcekind, group, kind, resource, version } = kwList.useSearch();
   const commonSearchParams: CommonSearchParams = kwList.useSearch();
   commonSearchParams.config = config;
+
+  useDefaultNamespaceFilter(config, cluster);
 
   const dispatch = useAppDispatch();
   useEffect(() => {
