@@ -5,7 +5,7 @@ import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { createContainerData, createEventStreamQueryObject, getEventStreamUrl } from "@/utils";
+import { createContainerData, createEventStreamQueryObject, getEventStreamUrl, resolveDetailsTab } from "@/utils";
 import { resetYamlDetails, updateYamlDetails } from "@/data/Yaml/YamlSlice";
 import { useDetailsWrapper, useFetchDataForDetails } from "../Hooks/Details";
 
@@ -76,7 +76,7 @@ const KwDetails = () => {
   const { isMobile } = useSidebar();
   const leftSize = useSidebarSize("left-sidebar");
   const { config } = kwDetails.useParams();
-  const { cluster, resourcekind, resourcename, group = '', kind = '', resource = '', version = '', namespace } = kwDetails.useSearch();
+  const { cluster, resourcekind, resourcename, group = '', kind = '', resource = '', version = '', namespace, tab } = kwDetails.useSearch();
   const { podDetails } = useAppSelector((state: RootState) => state.podDetails);
   const { serviceDetails } = useAppSelector((state: RootState) => state.serviceDetails);
   const { portForwardingList } = useAppSelector((state: RootState) => state.portForwardingList);
@@ -117,6 +117,31 @@ const KwDetails = () => {
   }
 
   document.title = `${BRAND.appTitle} - ${resourceInitialData.label.toLowerCase()} - ${resourceData?.subHeading}`;
+
+  const activeTab = resolveDetailsTab(tab, {
+    hasLogs: resourceInitialData.label.toLowerCase() === PODS_ENDPOINT && !logsDenied,
+    hasRevisions: revisionsEnabled && resourcekind === DEPLOYMENT_ENDPOINT,
+    hasTopology: topologyTabEnabled && !!topologyKinds?.has(resourcekind),
+  });
+
+  const handleTabChange = (value: string) => {
+    navigate({
+      to: '/$config/details',
+      params: { config },
+      search: {
+        cluster,
+        resourcekind,
+        resourcename,
+        ...(group ? { group } : {}),
+        ...(kind ? { kind } : {}),
+        ...(resource ? { resource } : {}),
+        ...(version ? { version } : {}),
+        ...(namespace ? { namespace } : {}),
+        ...(value === 'overview' ? {} : { tab: value }),
+      },
+      replace: true,
+    });
+  };
 
   const getListPageQueryparams = () => {
     const qp: Record<string, string> = {
@@ -294,7 +319,7 @@ const KwDetails = () => {
                    value: the tab strip renders, the body is empty, and the Overview
                    panel - the only thing that mounts miscComponent, and so the only
                    thing that opens the workload's pods stream - never renders at all. */
-                <Tabs key={`${resourcekind}/${resourcename}`} defaultValue='overview' className="flex flex-col flex-1 min-h-0">
+                <Tabs key={`${resourcekind}/${resourcename}`} value={activeTab} onValueChange={handleTabChange} className="flex flex-col flex-1 min-h-0">
                   <TabsList className="grid w-full grid-cols-6 md:grid-cols-6 sm:grid-cols-4 mb-2 shrink-0">
                     <TabsTrigger value='overview' autoFocus={true}>Overview</TabsTrigger>
                     <TabsTrigger value='yaml'>YAML</TabsTrigger>

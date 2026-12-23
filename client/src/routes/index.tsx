@@ -64,6 +64,7 @@ const kwDetails = createRoute({
     resource: search.resource ? String(search.resource) : '',
     version:search.version ? String(search.version) : '',
     namespace: search.namespace ? String(search.namespace) : '',
+    ...(search.tab ? { tab: String(search.tab) } : {}),
   })
 });
 

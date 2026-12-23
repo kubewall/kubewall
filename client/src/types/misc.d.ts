@@ -31,6 +31,7 @@ type kwDetailsSearch = {
   resource?: string;
   version?: string;
   namespace?: string;
+  tab?: string;
 };
 
 type kwTopologySearch = {
