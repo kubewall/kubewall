@@ -1,3 +1,5 @@
+import { BASE_PATH } from '@/lib/basePath';
+
 const CONFIG_MAPS_ENDPOINT = 'configmaps';
 const CRON_JOBS_ENDPOINT = 'cronjobs';
 const CLUSTER_EVENTS_ENDPOINT = 'events';
@@ -9,7 +11,7 @@ const PODS_ENDPOINT = 'pods';
 const REPLICA_SETS_ENDPOINT = 'replicasets';
 const STATEFUL_SETS_ENDPOINT = 'statefulsets';
 const CONFIG_ENDPOINT = '/app/config';
-const API_VERSION = '/api/v1';
+const API_VERSION = `${BASE_PATH}/api/v1`;
 const SECRETS_ENDPOINT = 'secrets';
 const HPA_ENDPOINT = 'horizontalpodautoscalers';
 const LIMIT_RANGE_ENDPOINT = 'limitranges';

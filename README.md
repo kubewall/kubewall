@@ -122,6 +122,7 @@ Available Commands:
   version     Print the version of kubewall
 
 Flags:
+      --base-path string       URL path prefix for reverse proxy deployments (e.g. /kubewall)
       --certFile string        absolute path to certificate file
   -h, --help                   help for kubewall
       --k8s-client-burst int   Maximum burst for throttle (default 200)
@@ -182,6 +183,37 @@ kubewall --listen :7080
 kubewall --listen 192.168.1.10:8080
 ```
 > Useful when exposing kubewall to a known private subnet or container network.
+
+### 🧭 Serving Under a Subpath (Base Path)
+
+If kubewall is exposed below a path prefix by a reverse proxy, pass the same
+prefix with `--base-path` (or set the `KUBEWALL_BASE_PATH` environment variable):
+
+```shell
+kubewall --base-path=/kubewall
+```
+
+The web UI, assets, API and SSE streams are then served under
+`https://example.com/kubewall/`. Trailing slashes are normalized; when the flag
+is omitted the app keeps running at the root path. The `/healthz` endpoint stays
+available at the server root for existing health probes.
+
+Example nginx configuration:
+
+```nginx
+location /kubewall {
+    # Keep the /kubewall prefix when proxying (no trailing slash on proxy_pass).
+    proxy_pass http://kubewall:7080;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_buffering off;
+    proxy_read_timeout 3600s;
+}
+```
+
+Do not strip the prefix in the proxy before forwarding to kubewall; the server
+needs the prefix to mount its routes below it.
 
 ## :man_technologist: Developers
 

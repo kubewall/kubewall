@@ -61,7 +61,16 @@ func ConfigureRoutes(e *echo.Echo, appContainer container.Container) {
 	e.IPExtractor = echo.ExtractIPFromXFFHeader()
 	setCORSConfig(e)
 
+	basePath := appContainer.Config().BasePath
+	indexHTML, err := appmiddleware.RenderIndexHTML(embeddedFiles, "static", basePath)
+	if err != nil {
+		panic(err)
+	}
+
 	e.Pre(middleware.RemoveTrailingSlash())
+	if basePath != "" {
+		e.Pre(appmiddleware.BasePathMiddleware(basePath))
+	}
 	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
 		LogStatus:     true,
 		LogMethod:     true,
@@ -77,12 +86,13 @@ func ConfigureRoutes(e *echo.Echo, appContainer container.Container) {
 	e.Use(appmiddleware.ClusterQueryParamMiddleware(appContainer))
 	e.Use(appmiddleware.ClusterConnectivityMiddleware(appContainer))
 	e.Use(appmiddleware.ClusterCacheMiddleware(appContainer))
+	e.Use(appmiddleware.IndexHTMLMiddleware(indexHTML))
 	e.Use(appmiddleware.PrecompressedStaticMiddleware(embeddedFiles, "static"))
 	e.Use(middleware.StaticWithConfig(middleware.StaticConfig{
 		Skipper: func(c *echo.Context) bool {
 			return strings.HasPrefix(c.Request().URL.Path, "/api/")
 		},
-		HTML5:      true,
+		HTML5:      false,
 		Root:       "static",
 		Filesystem: embeddedFiles,
 	}))

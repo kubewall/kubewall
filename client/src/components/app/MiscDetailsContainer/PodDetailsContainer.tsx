@@ -14,6 +14,7 @@ import { memo } from "react";
 import { updatePortForwardingList } from "@/data/Workloads/Pods/PortForwardingListSlice";
 import { useEventSource } from "../Common/Hooks/EventSource";
 import { useRouterState } from "@tanstack/react-router";
+import { stripBasePath } from "@/lib/basePath";
 
 // Resolved once at module load — null in free build, real component in premium.
 const PodSSHButton = addons.terminal?.PodSSHButton ?? null;
@@ -25,7 +26,7 @@ const PodDetailsContainer = memo(function () {
   const { pathname, search } = useRouterState({
     select: (state) => ({ pathname: state.location.pathname, search: state.location.search }),
   });
-  const configName = pathname.split('/')[1];
+  const configName = stripBasePath(pathname).split('/')[1];
   const queryParams = new URLSearchParams(search);
   const clusterName = queryParams.get('cluster') || '';
   const dispatch = useAppDispatch();

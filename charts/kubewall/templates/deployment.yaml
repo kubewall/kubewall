@@ -40,6 +40,9 @@ spec:
             {{- if .Values.k8s_client_qps }}
            - --k8s-client-qps={{ .Values.k8s_client_qps }}
             {{- end }}
+            {{- if .Values.basePath }}
+           - --base-path={{ .Values.basePath }}
+            {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"

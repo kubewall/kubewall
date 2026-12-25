@@ -4,6 +4,7 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import { RawRequestError } from "../kwFetch";
 import { serializeError } from "serialize-error";
+import { appPath } from "@/lib/basePath";
 
 // Module-level variable to store the full tools object (including functions)
 let fullTools: ToolSet = {};
@@ -50,7 +51,7 @@ const fetchKwAiTools = createAsyncThunk('kwAiTools', async ({isDev, config, clus
     const client = await experimental_createMCPClient({
       transport: {
         type: 'sse',
-        url: `${hostName}/api/v1/mcp/sse?cluster=${cluster}&config=${config}`,
+        url: `${hostName}${appPath('/api/v1/mcp/sse')}?cluster=${cluster}&config=${config}`,
       },
     });
     currentClient = client;

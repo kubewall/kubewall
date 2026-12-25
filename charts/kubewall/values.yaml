@@ -12,6 +12,9 @@ replicaCount: 1  # Number of replicas of the application pod
 k8s_client_burst: ""  # Max burst for throttle of Kubernetes client (e.g., "200")
 k8s_client_qps: ""    # Queries per second limit for Kubernetes client (e.g., "100")
 
+# URL path prefix for reverse proxy deployments (e.g. "/kubewall")
+basePath: ""
+
 # Container image settings
 image:
   # Image repository location

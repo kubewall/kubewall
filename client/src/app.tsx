@@ -10,6 +10,7 @@ import capabilities from "@/capabilities";
 import { updateNamspaces } from "./data/Clusters/Namespaces/NamespacesSlice";
 import { useAppDispatch, useAppSelector } from "./redux/hooks";
 import { useEventSource } from "./components/app/Common/Hooks/EventSource";
+import { stripBasePath } from "./lib/basePath";
 
 const COLLAPSED_BAR_PX = 36;
 const DEFAULT_EXPANDED_PX = 320;
@@ -25,7 +26,7 @@ export function App() {
   const { pathname, search } = useRouterState({
     select: (state) => ({ pathname: state.location.pathname, search: state.location.search }),
   });
-  const configName = pathname.split('/')[1];
+  const configName = stripBasePath(pathname).split('/')[1];
   const queryParams = new URLSearchParams(search);
   const clusterName = queryParams.get('cluster') || '';
 

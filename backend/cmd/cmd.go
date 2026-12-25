@@ -26,6 +26,7 @@ func init() {
 	rootCmd.PersistentFlags().Int("k8s-client-qps", 100, "maximum QPS to the master from client")
 	rootCmd.PersistentFlags().Int("k8s-client-burst", 200, "Maximum burst for throttle")
 	rootCmd.PersistentFlags().Bool("no-open-browser", false, "Do not open the default browser")
+	rootCmd.PersistentFlags().String("base-path", "", "URL path prefix for reverse proxy deployments (e.g. /kubewall); KUBEWALL_BASE_PATH is used when the flag is empty")
 }
 
 var rootCmd = &cobra.Command{
@@ -89,9 +90,21 @@ func Serve(cmd *cobra.Command) error {
 		return err
 	}
 
+	basePath, err := cmd.Flags().GetString("base-path")
+	if err != nil {
+		return err
+	}
+	if basePath == "" {
+		basePath = os.Getenv("KUBEWALL_BASE_PATH")
+	}
+	basePath, err = config.NormalizeBasePath(basePath)
+	if err != nil {
+		return fmt.Errorf("invalid base path: %w", err)
+	}
+
 	isSecure := certFile != "" || keyFile != ""
 
-	cfg := config.NewAppConfig(Version, listenAddr, k8sClientQPS, k9sClientBurst, isSecure)
+	cfg := config.NewAppConfig(Version, listenAddr, k8sClientQPS, k9sClientBurst, isSecure, basePath)
 	cfg.LoadAppConfig()
 
 	c := container.NewContainer(env, cfg)
@@ -127,7 +140,7 @@ func Serve(cmd *cobra.Command) error {
 	}
 
 	if !noOpen {
-		openDefaultBrowser(c.Config().IsSecure, c.Config().ListenAddr)
+		openDefaultBrowser(c.Config().IsSecure, c.Config().ListenAddr, c.Config().BasePath)
 	}
 
 	return <-errCh
@@ -156,7 +169,7 @@ func startTLS(ctx context.Context, e *echo.Echo, startConfig echo.StartConfig, c
 	return startConfig.StartTLS(ctx, e, certificate, key)
 }
 
-func openDefaultBrowser(isSecure bool, listenAddr string) {
+func openDefaultBrowser(isSecure bool, listenAddr, basePath string) {
 	// Split IP and Port
 	host, port, err := net.SplitHostPort(listenAddr)
 	if err != nil {
@@ -172,7 +185,7 @@ func openDefaultBrowser(isSecure bool, listenAddr string) {
 	if isSecure {
 		scheme = "https"
 	}
-	url := fmt.Sprintf("%s://%s:%s", scheme, host, port)
+	url := fmt.Sprintf("%s://%s:%s%s/", scheme, host, port, basePath)
 	// this will allow container apps to run
 	browser.OpenURL(url)
 }

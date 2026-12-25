@@ -5,6 +5,7 @@ import { App } from "./app";
 import { ClusterRail } from "@/components/app/ClusterRail";
 import { addonRoutes } from "@/addons/extensions";
 import { fetchClusters } from "@/data/KwClusters/ClustersSlice";
+import { stripBasePath } from "@/lib/basePath";
 import { useEffect } from "react";
 
 // Pages that render bare, without the cluster rail and <App/> chrome. These
@@ -32,7 +33,7 @@ export function KubeWall() {
   });
   const dispatch = useAppDispatch();
 
-  const configName = pathname.split('/')[1];
+  const configName = stripBasePath(pathname).split('/')[1];
   const queryParams = new URLSearchParams(search);
   const clusterName = queryParams.get('cluster') || '';
   const selectedResource = queryParams.get('resourcekind') || '';

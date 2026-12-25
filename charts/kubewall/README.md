@@ -345,6 +345,12 @@ These settings control the TLS certificates used by the kubewall service itself.
 |-----------|-------------------------------------------------------------|---------|
 | `service.type` | Kubernetes service type (ClusterIP, NodePort, LoadBalancer) | `ClusterIP` |
 | `service.listen` | Address and port for kubewall to listen on                       | `:8443` |
+| `basePath` | URL path prefix to serve kubewall under (e.g. `/kubewall`) | `""` |
+
+When `basePath` is set, configure the ingress path with the same prefix and keep
+that prefix when forwarding to the pod (for nginx, `proxy_pass` should not have
+a trailing slash). Kubernetes liveness and readiness probes continue to use
+`/healthz` at the server root.
 
 ### Ingress Configuration
 

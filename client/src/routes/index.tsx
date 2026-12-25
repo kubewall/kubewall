@@ -1,6 +1,7 @@
 import { AnyRoute, Navigate, createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { AddonPage } from '@/addons/AddonPage';
 import { AppProvider, addonRoutes } from '@/addons/extensions';
+import { BASE_PATH } from '@/lib/basePath';
 import { kwDashboardSearch, kwDetailsSearch, kwListSearch, kwTopologySearch } from '@/types';
 
 import FourOFourError from "@/components/app/Errors/404Error";
@@ -116,6 +117,7 @@ const routeTree = rootRoute.addChildren([
 
 const router = createRouter({
   routeTree,
+  basepath: BASE_PATH,
   defaultNotFoundComponent: () => <FourOFourError />,
   defaultErrorComponent: () => <GenericError />,
   defaultPreload: 'intent',

@@ -1,6 +1,7 @@
 import { Home, RefreshCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { appRoot } from "@/lib/basePath";
 
 export default function FourOFourError() {
   return (
@@ -13,7 +14,7 @@ export default function FourOFourError() {
         <div className="mt-6 flex space-x-4">
           <Button variant="outline"
             className="flex items-center hover:bg-muted-foreground/20"
-            onClick={() => window.location.href = '/'}
+            onClick={() => window.location.href = appRoot()}
           >
             <Home className="w-5 h-5 mr-2" />
             Go Back Home
