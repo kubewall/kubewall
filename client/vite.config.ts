@@ -81,7 +81,10 @@ function manualChunks(id: string) {
   return undefined;
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // The backend rewrites the <base> tag in index.html at runtime, so built
+  // asset URLs must be relative to that base.
+  base: command === 'build' ? './' : '/',
   plugins: [
     react(),
     // Precompresses build output to .gz/.br alongside the originals (build-only,
@@ -128,4 +131,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

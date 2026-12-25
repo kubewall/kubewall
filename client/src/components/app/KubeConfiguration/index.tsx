@@ -24,6 +24,7 @@ import { resetDeleteConfig } from '@/data/KwClusters/DeleteConfigSlice';
 import { toast } from "sonner";
 import { toastActionError } from "@/lib/action-error-toast";
 import { useNavigate } from '@tanstack/react-router';
+import { appPath } from '@/lib/basePath';
 import { useSoundEnabled } from '@/hooks/use-sound';
 import { useTheme } from '@/components/app/ThemeProvider';
 
@@ -247,7 +248,7 @@ export function KubeConfiguration() {
                         variant="outline"
                         size="icon"
                         className="h-8 w-8 shrink-0"
-                        onClick={() => window.location.href = '/api/v1/app/config/reload'}
+                        onClick={() => window.location.href = appPath('/api/v1/app/config/reload')}
                       >
                         <ReloadIcon className="h-4 w-4" />
                       </Button>

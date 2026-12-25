@@ -14,6 +14,7 @@ import { CustomResources } from "@/types";
 import { SidebarNavigator } from "./Navigator";
 import { SvgRenderer } from '../Common/SvgRenderer';
 import { cn } from "@/lib/utils";
+import { stripBasePath } from "@/lib/basePath";
 import { fetchClusters } from "@/data/KwClusters/ClustersSlice";
 import kwLogoDark from '../../../assets/kw-dark-theme.svg';
 import kwLogoDarkIcon from '../../../assets/kubewall-logo-light.svg';
@@ -50,7 +51,7 @@ const Sidebar = memo(function ({ className }: SidebarProps) {
   const routerForce = useRouter();
   const dispatch = useAppDispatch();
   const { isDark } = useTheme();
-  const configName = pathname.split('/')[1];
+  const configName = stripBasePath(pathname).split('/')[1];
   const queryParams = new URLSearchParams(search);
   const clusterName = queryParams.get('cluster') || '';
   const {

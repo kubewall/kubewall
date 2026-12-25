@@ -17,6 +17,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Archive, ArrowRightLeft, Bell, Box, Boxes, BriefcaseBusiness, CalendarClock, Component, CopyPlus, Cpu, EthernetPort, FileBox, FileClock, FileCog, Gauge, Globe, HardDrive, HeartPulse, IdCard, KeyRound, Layers3, Link2, ListOrdered, LucideIcon, Network, Plug, Rocket, Ruler, Server, ServerCog, ShieldAlert, ShieldCheck, ShieldHalf, ShieldPlus, SlidersHorizontal, SquareStack, TrendingUp } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import { stripBasePath } from "@/lib/basePath";
 import { RootState } from "@/redux/store";
 import { SearchIcon } from "lucide-react";
 import { SvgRenderer } from '../../Common/SvgRenderer';
@@ -110,7 +111,7 @@ const SidebarNavigator = memo(function SidebarNavigator({ setOpenMenus }: Sideba
   const { pathname, search } = useRouterState({
     select: (state) => ({ pathname: state.location.pathname, search: state.location.search }),
   });
-  const configName = pathname.split("/")[1];
+  const configName = stripBasePath(pathname).split("/")[1];
   const queryParams = new URLSearchParams(search);
   const clusterName = queryParams.get("cluster") || "";
   const activeResourceKind = queryParams.get("resourcekind") || "";

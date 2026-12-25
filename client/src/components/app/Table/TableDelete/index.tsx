@@ -5,6 +5,7 @@ import { deleteResources, resetDeleteResource } from "@/data/Misc/DeleteResource
 import { kwDetails, kwList } from "@/routes";
 import { kwDetailsSearch, kwListSearch } from "@/types";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { stripBasePath } from "@/lib/basePath";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ const TableDelete = ({ selectedRows, toggleAllRowsSelected, postDeleteCallback }
   let paramList = {} as kwListSearch & kwDetailsSearch;
   let config = '';
   let isListPage = true;
-  if (window.location.pathname.split('/')[2].toLowerCase() === 'list') {
+  if (stripBasePath(window.location.pathname).split('/')[2].toLowerCase() === 'list') {
     config = kwList.useParams().config;
     paramList = kwList.useSearch();
   } else {

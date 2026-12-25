@@ -33,6 +33,7 @@ type AppConfig struct {
 	Version    string                     `json:"version"`
 	IsSecure   bool                       `json:"isSecure"`
 	ListenAddr string                     `json:"listenAddr"`
+	BasePath   string                     `json:"basePath"`
 	KubeConfig map[string]*KubeConfigInfo `json:"kubeConfigs"`
 	mu         sync.RWMutex
 }
@@ -46,13 +47,14 @@ func NewEnv() *Env {
 	return &env
 }
 
-func NewAppConfig(version, listenAddr string, k8sClientQPS, k8sClientBurst int, isSecure bool) *AppConfig {
+func NewAppConfig(version, listenAddr string, k8sClientQPS, k8sClientBurst int, isSecure bool, basePath string) *AppConfig {
 	K8SQPS = k8sClientQPS
 	K8SBURST = k8sClientBurst
 	return &AppConfig{
 		Version:    version,
 		IsSecure:   isSecure,
 		ListenAddr: listenAddr,
+		BasePath:   basePath,
 		KubeConfig: make(map[string]*KubeConfigInfo),
 	}
 }

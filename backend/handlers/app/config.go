@@ -35,7 +35,11 @@ func (h *AppConfigHandler) Get(c *echo.Context) error {
 // selects them.
 func (h *AppConfigHandler) Reload(c *echo.Context) error {
 	resetApp(h.container)
-	return c.Redirect(http.StatusTemporaryRedirect, "/")
+	target := "/"
+	if basePath := h.container.Config().BasePath; basePath != "" {
+		target = basePath + "/"
+	}
+	return c.Redirect(http.StatusTemporaryRedirect, target)
 }
 
 func (h *AppConfigHandler) Post(c *echo.Context) error {
