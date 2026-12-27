@@ -15,3 +15,7 @@
 {{- else if eq .Values.service.type "NodePort" }}
   echo "Visit: https://<NodeIP>:$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "kubewall.fullname" . }} -o jsonpath='{.spec.ports[0].nodePort}')"
 {{- end }}
+
+2. AI assistance is configured per browser, not through Helm values:
+   Open the UI, click the kwAI button, then Configure -> Add Provider.
+   Provider settings and API keys stay in your browser's localStorage.

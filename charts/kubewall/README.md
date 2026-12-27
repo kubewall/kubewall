@@ -9,6 +9,7 @@ kubewall is a Kubernetes dashboard that helps you manage your Kubernetes cluster
   - [Simple Install](#simple-install)
   - [Using Custom TLS Certificates](#using-custom-tls-certificates)
   - [Using a Custom Service Account](#using-a-custom-service-account)
+  - [Configuring AI Assistance (kwAI)](#configuring-ai-assistance-kwai)
 - [Upgrading](#upgrading)
 - [Ingress Configuration](#ingress-configuration)
   - [Basic Ingress with Auto TLS](#basic-ingress-with-auto-tls-self-signed-certificates)
@@ -118,6 +119,19 @@ helm install kubewall oci://ghcr.io/kubewall/charts/kubewall \
   --set serviceAccount.create=false \
   --set serviceAccount.name=my-kubewall-sa
 ```
+
+### Configuring AI Assistance (kwAI)
+
+AI provider settings are intentionally **browser-local**. This chart has no values for enabling AI, selecting a model, or injecting an API key, and kubewall does not read AI settings from `values.yaml`, environment variables, or Kubernetes Secrets.
+
+After installing the chart:
+
+1. Open the kubewall URL from the install notes.
+2. Open the **kwAI** panel (the sparkles button), choose **Configure**, then **Add Provider**.
+3. Select a provider, enter its base URL and API key, choose a model, and save. Enable **Use proxy for chat** if direct requests to the provider are blocked by CORS or your network.
+4. Repeat these steps in each browser or profile that uses kwAI.
+
+Settings are stored in the browser's `localStorage` (`kwAIStoredModels`), so they are not shared between users and are removed when site data is cleared. Do not add provider API keys to a values file or chart template: the chart does not pass them to the interface. Each user supplies their own key in their browser.
 
 ---
 

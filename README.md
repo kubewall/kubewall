@@ -131,6 +131,18 @@ Flags:
       --no-open-browser        Do not open the default browser
 ```
 
+### 🤖 Configuring AI Assistance (kwAI)
+
+AI settings are **browser-local**. Kubewall has no server-side AI configuration, so there are no Helm values or Kubernetes Secrets for the provider, model, or API key.
+
+After starting kubewall:
+
+1. Open kubewall in your browser.
+2. Open the **kwAI** panel (the sparkles button) and choose **Configure**.
+3. Select a provider, enter its base URL and API key, pick a model, and save. Enable **Use proxy for chat** when direct browser requests to the provider are blocked by CORS or your network.
+
+The configuration is stored in that browser's `localStorage` under `kwAIStoredModels`, and chat history is stored under `kwAIStoredChatHistory`. It is not written to the cluster or to the kubewall container. Each browser profile configures its own provider and API key; clearing site data removes them.
+
 ### 🔐 Setting up HTTPS locally
 
 You can use your own certificates or create new local trusted certificates using [mkcert](https://github.com/FiloSottile/mkcert)⤴.
