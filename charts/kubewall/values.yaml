@@ -1,3 +1,6 @@
+# AI assistance is configured in the browser (kwAI -> Configure). Provider,
+# model, and API-key settings are stored per browser and are not chart values.
+
 # TLS Configuration
 tls:
   # Name of the Kubernetes secret that contains the TLS certificate and key
