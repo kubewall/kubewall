@@ -3,11 +3,14 @@ package mcp
 import (
 	"bytes"
 	"crypto/tls"
+	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
-
 	"net/http"
 	"net/url"
+	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,51 +18,114 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-func ProxyHandler(c *echo.Context) error {
-	remoteURLPart := c.Param("*")
+const (
+	proxyTimeout      = 30 * time.Second
+	apiKeyHeader      = "X-KW-AI-API-Key"
+	providerHeader    = "X-KW-AI-Provider"
+	caFileEnv         = "KUBEWALL_AI_CA_FILE"
+	clientCertFileEnv = "KUBEWALL_AI_CLIENT_CERT_FILE"
+	clientKeyFileEnv  = "KUBEWALL_AI_CLIENT_KEY_FILE"
+)
 
+// Proxy forwards kwAI provider requests through the backend for browsers or
+// networks where direct provider requests are blocked. One http.Client is
+// shared by all requests so connections and TLS sessions are reused.
+type Proxy struct {
+	client *http.Client
+}
+
+type proxyTLSConfig struct {
+	caFile         string
+	clientCertFile string
+	clientKeyFile  string
+}
+
+// NewProxy creates a proxy with the given HTTP client. When client is nil, the
+// standard library client and its system-root TLS configuration are used.
+func NewProxy(client *http.Client) *Proxy {
+	if client == nil {
+		client = &http.Client{Timeout: proxyTimeout}
+	}
+	return &Proxy{client: client}
+}
+
+// NewProxyFromEnv builds the default AI proxy. TLS is configured with the
+// standard system roots unless KUBEWALL_AI_CA_FILE adds a private CA bundle.
+// KUBEWALL_AI_CLIENT_CERT_FILE and KUBEWALL_AI_CLIENT_KEY_FILE enable mTLS and
+// must be set together.
+func NewProxyFromEnv() (*Proxy, error) {
+	cfg := proxyTLSConfig{
+		caFile:         strings.TrimSpace(os.Getenv(caFileEnv)),
+		clientCertFile: strings.TrimSpace(os.Getenv(clientCertFileEnv)),
+		clientKeyFile:  strings.TrimSpace(os.Getenv(clientKeyFileEnv)),
+	}
+	if cfg.caFile == "" && cfg.clientCertFile == "" && cfg.clientKeyFile == "" {
+		return NewProxy(nil), nil
+	}
+
+	client, err := newProxyHTTPClient(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return NewProxy(client), nil
+}
+
+func newProxyHTTPClient(cfg proxyTLSConfig) (*http.Client, error) {
+	if (cfg.clientCertFile == "") != (cfg.clientKeyFile == "") {
+		return nil, fmt.Errorf("%s and %s must both be set", clientCertFileEnv, clientKeyFileEnv)
+	}
+
+	tlsConfig := &tls.Config{
+		MinVersion: tls.VersionTLS12,
+	}
+
+	if cfg.caFile != "" {
+		roots, err := x509.SystemCertPool()
+		if err != nil || roots == nil {
+			roots = x509.NewCertPool()
+		}
+		caPEM, err := os.ReadFile(cfg.caFile)
+		if err != nil {
+			return nil, fmt.Errorf("read AI proxy CA file: %w", err)
+		}
+		if !roots.AppendCertsFromPEM(caPEM) {
+			return nil, fmt.Errorf("parse AI proxy CA file %q: no PEM certificates found", cfg.caFile)
+		}
+		tlsConfig.RootCAs = roots
+	}
+
+	if cfg.clientCertFile != "" {
+		certificate, err := tls.LoadX509KeyPair(cfg.clientCertFile, cfg.clientKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("load AI proxy client certificate: %w", err)
+		}
+		tlsConfig.Certificates = []tls.Certificate{certificate}
+	}
+
+	baseTransport, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, errors.New("default HTTP transport has unexpected type")
+	}
+	transport := baseTransport.Clone()
+	transport.TLSClientConfig = tlsConfig
+
+	return &http.Client{
+		Transport: transport,
+		Timeout:   proxyTimeout,
+	}, nil
+}
+
+// Handle implements the Echo handler for /api/v1/mcp/proxy/*.
+func (p *Proxy) Handle(c *echo.Context) error {
+	remoteURLPart := c.Param("*")
 	if remoteURLPart == "" {
 		return c.String(http.StatusBadRequest, "Missing remote URL in path. Example: /proxy/https://api.example.com/data")
 	}
 
-	decodedURL, err := url.QueryUnescape(remoteURLPart)
-	if err != nil {
-		decodedURL = remoteURLPart
-	}
-
-	remoteURL, err := url.Parse(decodedURL)
+	targetURL, err := parseRemoteURL(remoteURLPart, c.QueryParams())
 	if err != nil {
 		log.Error("Error parsing remote URL", "err", err)
 		return c.String(http.StatusBadRequest, "Invalid remote URL provided.")
-	}
-
-	if incomingQuery := c.QueryParams(); len(incomingQuery) > 0 {
-		existing := remoteURL.Query()
-		for key, values := range incomingQuery {
-			for _, v := range values {
-				existing.Add(key, v)
-			}
-		}
-		remoteURL.RawQuery = existing.Encode()
-	}
-
-	client := &http.Client{
-		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{
-				InsecureSkipVerify: true,
-			},
-		},
-		Timeout: time.Second * 30,
-	}
-
-	if incomingQuery := c.QueryParams(); len(incomingQuery) > 0 {
-		existing := remoteURL.Query()
-		for key, values := range incomingQuery {
-			for _, v := range values {
-				existing.Add(key, v)
-			}
-		}
-		remoteURL.RawQuery = existing.Encode()
 	}
 
 	var reqBody io.Reader
@@ -69,26 +135,22 @@ func ProxyHandler(c *echo.Context) error {
 			log.Error("Error reading request body", "err", err)
 			return c.String(http.StatusInternalServerError, "Failed to read request body.")
 		}
-		reqBody = bytes.NewBuffer(bodyBytes)
-		c.Request().Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+		reqBody = bytes.NewReader(bodyBytes)
 	}
 
-	proxyReq, err := http.NewRequest(c.Request().Method, remoteURL.String(), reqBody)
+	proxyReq, err := http.NewRequestWithContext(c.Request().Context(), c.Request().Method, targetURL.String(), reqBody)
 	if err != nil {
 		log.Error("Error creating proxy request", "err", err)
 		return c.String(http.StatusInternalServerError, "Failed to create proxy request.")
 	}
-	apiKey := c.Request().Header.Get("X-KW-AI-API-Key")
-	provider := strings.ToLower(c.Request().Header.Get("X-KW-AI-Provider"))
+
+	apiKey := c.Request().Header.Get(apiKeyHeader)
+	provider := strings.ToLower(c.Request().Header.Get(providerHeader))
 
 	for name, values := range c.Request().Header {
-		if strings.EqualFold(name, "Connection") ||
-			strings.EqualFold(name, "Proxy-Connection") ||
-			strings.EqualFold(name, "Keep-Alive") ||
-			strings.EqualFold(name, "Transfer-Encoding") ||
-			strings.EqualFold(name, "Upgrade") ||
-			strings.EqualFold(name, "X-KW-AI-API-Key") ||
-			strings.EqualFold(name, "X-KW-AI-Provider") {
+		if isHopByHopHeader(name) ||
+			strings.EqualFold(name, apiKeyHeader) ||
+			strings.EqualFold(name, providerHeader) {
 			continue
 		}
 		for _, value := range values {
@@ -100,11 +162,11 @@ func ProxyHandler(c *echo.Context) error {
 		setProviderAuthHeader(proxyReq, provider, apiKey)
 	}
 
-	proxyReq.Host = remoteURL.Host
+	proxyReq.Host = targetURL.Host
 
-	resp, err := client.Do(proxyReq)
+	resp, err := p.client.Do(proxyReq)
 	if err != nil {
-		log.Error("Error sending request to remote server", "url", remoteURL.String(), "err", err)
+		log.Error("Error sending request to remote server", "url", targetURL.String(), "err", err)
 		return c.String(http.StatusBadGateway, err.Error())
 	}
 	defer resp.Body.Close()
@@ -127,6 +189,47 @@ func ProxyHandler(c *echo.Context) error {
 	}
 
 	return nil
+}
+
+func parseRemoteURL(raw string, incoming url.Values) (*url.URL, error) {
+	decoded, err := url.PathUnescape(raw)
+	if err != nil {
+		decoded = raw
+	}
+
+	targetURL, err := url.Parse(decoded)
+	if err != nil {
+		return nil, err
+	}
+	if targetURL.Host == "" || (targetURL.Scheme != "http" && targetURL.Scheme != "https") {
+		return nil, errors.New("remote URL must be an absolute HTTP(S) URL")
+	}
+
+	mergeProviderQuery(targetURL, incoming)
+	return targetURL, nil
+}
+
+// mergeProviderQuery adds provider-specific query parameters from the incoming
+// request, such as Azure's api-version, to the encoded remote URL. Kubewall's
+// own cluster/config parameters stay internal, and an identical value already
+// present on the remote URL is not added twice.
+func mergeProviderQuery(targetURL *url.URL, incoming url.Values) {
+	if len(incoming) == 0 {
+		return
+	}
+
+	query := targetURL.Query()
+	for key, values := range incoming {
+		if key == "cluster" || key == "config" {
+			continue
+		}
+		for _, value := range values {
+			if !slices.Contains(query[key], value) {
+				query.Add(key, value)
+			}
+		}
+	}
+	targetURL.RawQuery = query.Encode()
 }
 
 // isHopByHopHeader checks if a header is a hop-by-hop header.

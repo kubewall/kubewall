@@ -57,7 +57,7 @@ import (
 //go:embed static/*
 var embeddedFiles embed.FS
 
-func ConfigureRoutes(e *echo.Echo, appContainer container.Container) {
+func ConfigureRoutes(e *echo.Echo, appContainer container.Container) error {
 	e.IPExtractor = echo.ExtractIPFromXFFHeader()
 	setCORSConfig(e)
 
@@ -132,7 +132,10 @@ func ConfigureRoutes(e *echo.Echo, appContainer container.Container) {
 	servicesRoutes(e, appContainer)
 	customResources(e, appContainer)
 	addons.RegisterRoutes(e, appContainer)
-	mcp.Server(e, appContainer)
+	if err := mcp.Server(e, appContainer); err != nil {
+		return err
+	}
+	return nil
 }
 
 func customResources(e *echo.Echo, appContainer container.Container) {

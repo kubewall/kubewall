@@ -97,7 +97,9 @@ func Serve(cmd *cobra.Command) error {
 	c := container.NewContainer(env, cfg)
 	e := echo.NewWithConfig(echo.Config{Logger: slog.New(log.Default())})
 	startBanner()
-	routes.ConfigureRoutes(e, c)
+	if err := routes.ConfigureRoutes(e, c); err != nil {
+		return err
+	}
 
 	if !isSecure && !strings.Contains(c.Config().ListenAddr, "[::]:7080") && !strings.Contains(c.Config().ListenAddr, "localhost") {
 		log.Warn("SSE may not work properly without TLS. Use --certFile and --keyFile for HTTPS, or bind to localhost with --listen localhost:7080 to avoid issues.")

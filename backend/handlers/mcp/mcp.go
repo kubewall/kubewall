@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -10,7 +11,12 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
-func Server(e *echo.Echo, appContainer container.Container) {
+func Server(e *echo.Echo, appContainer container.Container) error {
+	proxy, err := NewProxyFromEnv()
+	if err != nil {
+		return fmt.Errorf("configure AI proxy: %w", err)
+	}
+
 	mcpServer := server.NewMCPServer("kubewall-mcp-server", "0.0.1",
 		server.WithToolCapabilities(true),
 		server.WithRecovery(),
@@ -43,5 +49,6 @@ func Server(e *echo.Echo, appContainer container.Container) {
 	e.POST("/api/v1/mcp/message", echo.WrapHandler(sseServer.MessageHandler()))
 
 	// Proxy handler
-	e.Any("api/v1/mcp/proxy/*", ProxyHandler)
+	e.Any("api/v1/mcp/proxy/*", proxy.Handle)
+	return nil
 }
