@@ -165,6 +165,10 @@ docker run -p 7080:7080 \
     --keyFile=/.certs/kubewall.test+3-key.pem
 ```
 
+### 🔐 AI proxy TLS
+
+When kwAI uses **Use proxy for chat**, kubewall sends provider requests from the backend and verifies upstream certificates with Go's system roots (the standard `SSL_CERT_FILE` environment variable is honored). To trust an additional private CA, mount its PEM bundle and set `KUBEWALL_AI_CA_FILE` to that path. For mutual TLS, set both `KUBEWALL_AI_CLIENT_CERT_FILE` and `KUBEWALL_AI_CLIENT_KEY_FILE`; startup returns an error when only one is set or a file is invalid.
+
 ### 🛰️ Custom Address/Port Configuration
 
 You can run kubewall on any IP and port combination using the `--listen` flag.
