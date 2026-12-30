@@ -1,19 +1,16 @@
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { resetAllStates, useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import { BRAND } from "@/branding.config";
+import { CLUSTER_RAIL_WIDTH_PX } from "@/constants";
 import { GitHubLogoIcon } from "@radix-ui/react-icons";
 import { Link } from "@tanstack/react-router";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { RootState } from "@/redux/store";
 import { AccountButton, useIsAdmin } from "@/addons/extensions";
 import { armArrivalCue } from "@/lib/sound";
 import { cn } from "@/lib/utils";
-
-const TILE_SIZE_CLASS = 'size-8 shrink-0';
-const SEPARATOR_CLASS = 'my-1 h-px w-4 shrink-0 bg-border';
 
 const getClusterLabel = (name: string) => {
   const arn = name.match(/:cluster\/(.+)$/);
@@ -54,11 +51,10 @@ type ClusterRailProps = {
 const ClusterRail = ({ configName, clusterName, selectedResource }: ClusterRailProps) => {
   const dispatch = useAppDispatch();
 
-  // Both the rail tiles and the overflow list route into a cluster, so switching
-  // is defined once here. Clicking the cluster you're already on is not a switch:
-  // it resets nothing and, just as importantly, arms nothing — an armed cue with
-  // no load to consume it would sit there and go off on the next unrelated list
-  // load (a sidebar resource-kind change, say).
+  // Switching is defined once here. Clicking the cluster you're already on is
+  // not a switch: it resets nothing and, just as importantly, arms nothing —
+  // an armed cue with no load to consume it would sit there and go off on the
+  // next unrelated list load (a sidebar resource-kind change, say).
   //
   // resetAllStates() puts every list slice back to `loading: true`, which is the
   // edge useArrivalCue waits for. armArrivalCue then decides whether this
@@ -71,7 +67,7 @@ const ClusterRail = ({ configName, clusterName, selectedResource }: ClusterRailP
   };
   const { clusters } = useAppSelector((state: RootState) => state.clusters);
   const canAddCluster = useIsAdmin();
-  const [overflowOpen, setOverflowOpen] = useState(false);
+  const [filter, setFilter] = useState('');
 
   const groups = Object.keys(clusters.kubeConfigs ?? {})
     .filter((config) => clusters.kubeConfigs[config].fileExists)
@@ -83,184 +79,110 @@ const ClusterRail = ({ configName, clusterName, selectedResource }: ClusterRailP
       ),
     }));
 
-  const allClusters = groups.flatMap(({ config, label, clusters: configClusters }) =>
-    configClusters.map(({ name, connected }) => ({ config, configLabel: label, name, connected }))
-  );
+  const visibleGroups = useMemo(() => {
+    const query = filter.trim().toLowerCase();
+    if (!query) return groups;
+    return groups
+      .map((group) => ({
+        ...group,
+        clusters: group.clusters.filter(({ name }) => {
+          const label = getClusterLabel(name).toLowerCase();
+          return label.includes(query) || name.toLowerCase().includes(query);
+        }),
+      }))
+      .filter((group) => group.clusters.length > 0);
+  }, [groups, filter]);
 
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const cloneTileRefs = useRef<Array<HTMLElement | null>>([]);
-  const cloneAddRef = useRef<HTMLDivElement | null>(null);
-  const [visibleCount, setVisibleCount] = useState(allClusters.length);
+  const visibleCount = visibleGroups.reduce((sum, group) => sum + group.clusters.length, 0);
 
-  useLayoutEffect(() => {
-    const container = listRef.current;
-    const cloneAdd = cloneAddRef.current;
-    if (!container || !cloneAdd) return;
+  const activeKey = `${configName}::${clusterName}`;
+  const tileRefs = useRef<Record<string, HTMLElement | null>>({});
 
-    const recompute = () => {
-      const n = allClusters.length;
-      const containerBottom = container.getBoundingClientRect().bottom;
-
-      if (n === 0) {
-        setVisibleCount((prev) => (prev === 0 ? prev : 0));
-        return;
-      }
-
-      // Everything (all clusters + the always-present Add-cluster tile)
-      // fits with nothing hidden - no "+N" tile needed.
-      if (cloneAdd.getBoundingClientRect().bottom <= containerBottom + 0.5) {
-        setVisibleCount((prev) => (prev === n ? prev : n));
-        return;
-      }
-
-      const lastCloneTileBottom = cloneTileRefs.current[n - 1]?.getBoundingClientRect().bottom ?? 0;
-      const rowAdvance =
-        n > 1
-          ? (cloneTileRefs.current[1]?.getBoundingClientRect().top ?? 0) -
-            (cloneTileRefs.current[0]?.getBoundingClientRect().top ?? 0)
-          : 0;
-      const addTileSpan = cloneAdd.getBoundingClientRect().bottom - lastCloneTileBottom;
-
-      let count = 0;
-      for (let k = n - 1; k >= 0; k--) {
-        const priorTileBottom =
-          k > 0 ? cloneTileRefs.current[k - 1]?.getBoundingClientRect().bottom ?? 0 : container.getBoundingClientRect().top;
-        // priorTileBottom + one row for the "+N" tile + the Add-tile's span.
-        const required = priorTileBottom + rowAdvance + addTileSpan;
-        if (required <= containerBottom + 0.5) {
-          count = k;
-          break;
-        }
-      }
-      setVisibleCount((prev) => (prev === count ? prev : count));
-    };
-
-    recompute();
-    const observer = new ResizeObserver(recompute);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [allClusters.length]);
-
-  const visibleClusters = allClusters.slice(0, visibleCount);
-  const hiddenClusters = allClusters.slice(visibleCount);
+  // Keep the current cluster visible when the rail is scrolled (e.g. after
+  // switching clusters from the CMDK palette or landing on a deep link).
+  useEffect(() => {
+    const tile = tileRefs.current[activeKey];
+    tile?.scrollIntoView({ block: 'nearest' });
+  }, [activeKey, visibleCount]);
 
   return (
-    <div className="relative flex w-11 shrink-0 flex-col items-center overflow-hidden border-r bg-muted/40 pt-1.5">
+    <div
+      className="relative flex shrink-0 flex-col items-center overflow-hidden border-r bg-muted/40 pt-1.5"
+      style={{ width: CLUSTER_RAIL_WIDTH_PX }}
+    >
       <TooltipProvider delayDuration={0}>
-        <div ref={listRef} className="relative flex w-full min-h-0 flex-1 flex-col items-center gap-1 overflow-hidden">
-          <div aria-hidden className="invisible absolute inset-x-0 top-0 flex flex-col items-center gap-1">
-            {allClusters.map(({ config }, index) => {
-              const showSeparator = index > 0 && config !== allClusters[index - 1].config;
-              return (
-                <Fragment key={`${config}-${index}`}>
-                  {showSeparator && <div className={SEPARATOR_CLASS} />}
-                  <div
-                    ref={(el) => {
-                      cloneTileRefs.current[index] = el;
-                    }}
-                    className={TILE_SIZE_CLASS}
-                  />
-                </Fragment>
-              );
-            })}
-            <div ref={cloneAddRef} className={TILE_SIZE_CLASS} />
-          </div>
+        <div className="relative w-full shrink-0 px-2 pb-1.5 pt-1">
+          <SearchIcon className="pointer-events-none absolute left-4 top-1/2 size-3 -translate-y-[calc(50%+1px)] text-muted-foreground" />
+          <input
+            type="text"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder="Filter clusters..."
+            aria-label="Filter clusters"
+            className={cn(
+              'h-7 w-full rounded-md border bg-background pl-7 pr-6 text-xs outline-none transition-colors',
+              'placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring'
+            )}
+          />
+          {filter && (
+            <button
+              type="button"
+              onClick={() => setFilter('')}
+              aria-label="Clear filter"
+              className="absolute right-3.5 top-1/2 flex size-4 -translate-y-[calc(50%+1px)] items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+            >
+              <XIcon className="size-3" />
+            </button>
+          )}
+        </div>
+        <div className="flex w-full min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-2 py-0.5">
+          {visibleCount === 0 && (
+            <div className="px-1.5 py-2 text-xs text-muted-foreground">No clusters match</div>
+          )}
+          {visibleGroups.map((group, groupIndex) => (
+            <Fragment key={group.config}>
+              {groupIndex > 0 && <div className="my-1 h-px w-full shrink-0 bg-border" />}
+              <div
+                className="truncate px-1.5 pt-1 text-[11px] font-medium text-muted-foreground"
+                title={group.label}
+              >
+                {group.label}
+              </div>
+              {group.clusters.map(({ name, connected }) => {
+                const isActive = group.config === configName && name === clusterName;
+                const key = `${group.config}::${name}`;
 
-          {visibleClusters.map(({ config, configLabel, name, connected }, index) => {
-            const isActive = config === configName && name === clusterName;
-            const showSeparator = index > 0 && config !== visibleClusters[index - 1].config;
-
-            return (
-              <Fragment key={`${config}::${name}`}>
-                {showSeparator && <div className={SEPARATOR_CLASS} />}
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Link
-                      to={`/${config}/list?cluster=${name}&resourcekind=${selectedResource}`}
-                      onClick={() => selectCluster(config, name, connected, isActive)}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={cn(
-                        'relative flex items-center justify-center rounded-md border text-[11.5px] font-medium',
-                        TILE_SIZE_CLASS,
-                        'outline-none transition-colors',
-                        'focus-visible:ring-1 focus-visible:ring-ring',
-                        isActive
-                          ? 'border-transparent bg-foreground text-background'
-                          : 'text-foreground hover:bg-accent hover:text-accent-foreground'
-                      )}
-                    >
-                      {getInitials(name)}
-                      <span
-                        className={cn(
-                          'absolute -bottom-px -right-px size-[7px] rounded-full ring-2 ring-muted',
-                          connected ? 'bg-emerald-500' : 'bg-muted-foreground/60'
-                        )}
-                        aria-hidden
-                      />
-                      <span className="sr-only">{name}</span>
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="max-w-xs">
-                    <div className="font-medium">{getClusterLabel(name)}</div>
-                    <div className="mt-0.5 flex items-center gap-1.5 opacity-70">
-                      <span className="truncate">{configLabel}</span>
-                      {!connected && <span>· unreachable</span>}
-                    </div>
-                  </TooltipContent>
-                </Tooltip>
-              </Fragment>
-            );
-          })}
-
-          {hiddenClusters.length > 0 && (
-            <Popover open={overflowOpen} onOpenChange={setOverflowOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={`${hiddenClusters.length} more clusters`}
-                  className={cn(
-                    'flex items-center justify-center rounded-md border text-[11px] font-medium text-muted-foreground',
-                    TILE_SIZE_CLASS,
-                    'outline-none transition-colors hover:bg-accent hover:text-accent-foreground',
-                    'focus-visible:ring-1 focus-visible:ring-ring'
-                  )}
-                >
-                  +{hiddenClusters.length}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent side="right" align="end" className="w-64 p-1">
-                <div className="flex max-h-80 flex-col gap-0.5 overflow-y-auto">
-                  {hiddenClusters.map(({ config, configLabel, name, connected }) => {
-                    const isActive = config === configName && name === clusterName;
-
-                    return (
+                return (
+                  <Tooltip key={key}>
+                    <TooltipTrigger asChild>
                       <Link
-                        key={`${config}::${name}`}
-                        to={`/${config}/list?cluster=${name}&resourcekind=${selectedResource}`}
-                        onClick={() => {
-                          selectCluster(config, name, connected, isActive);
-                          setOverflowOpen(false);
+                        ref={(el) => {
+                          tileRefs.current[key] = el;
                         }}
+                        to={`/${group.config}/list?cluster=${name}&resourcekind=${selectedResource}`}
+                        onClick={() => selectCluster(group.config, name, connected, isActive)}
                         aria-current={isActive ? 'page' : undefined}
                         className={cn(
-                          'flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
+                          'flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left outline-none transition-colors',
+                          'focus-visible:ring-1 focus-visible:ring-ring',
                           isActive
                             ? 'bg-accent text-accent-foreground'
-                            : 'hover:bg-accent hover:text-accent-foreground'
+                            : 'text-foreground hover:bg-accent hover:text-accent-foreground'
                         )}
                       >
                         <span
                           className={cn(
                             'flex size-6 shrink-0 items-center justify-center rounded-md border text-[10px] font-medium',
-                            isActive ? 'border-transparent bg-foreground text-background' : 'text-foreground'
+                            isActive
+                              ? 'border-transparent bg-foreground text-background'
+                              : 'text-foreground'
                           )}
                           aria-hidden
                         >
                           {getInitials(name)}
                         </span>
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate">{getClusterLabel(name)}</span>
-                          <span className="truncate text-xs text-muted-foreground">{configLabel}</span>
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                          {getClusterLabel(name)}
                         </span>
                         <span
                           className={cn(
@@ -270,12 +192,19 @@ const ClusterRail = ({ configName, clusterName, selectedResource }: ClusterRailP
                           aria-hidden
                         />
                       </Link>
-                    );
-                  })}
-                </div>
-              </PopoverContent>
-            </Popover>
-          )}
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-xs">
+                      <div className="font-medium">{getClusterLabel(name)}</div>
+                      <div className="mt-0.5 flex items-center gap-1.5 opacity-70">
+                        <span className="truncate">{group.label}</span>
+                        {!connected && <span>· unreachable</span>}
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                );
+              })}
+            </Fragment>
+          ))}
 
           {canAddCluster && (
             <Tooltip>
@@ -283,14 +212,15 @@ const ClusterRail = ({ configName, clusterName, selectedResource }: ClusterRailP
                 <Link
                   to="/kwconfig"
                   className={cn(
-                    'flex items-center justify-center rounded-md border border-dashed border-border text-muted-foreground',
-                    TILE_SIZE_CLASS,
+                    'mt-1 flex w-full items-center gap-2 rounded-md border border-dashed border-border px-1.5 py-1 text-muted-foreground',
                     'outline-none transition-colors hover:border-foreground/30 hover:bg-accent hover:text-foreground',
                     'focus-visible:ring-1 focus-visible:ring-ring'
                   )}
                 >
-                  <PlusIcon className="size-3.5" />
-                  <span className="sr-only">Add cluster</span>
+                  <span className="flex size-6 shrink-0 items-center justify-center">
+                    <PlusIcon className="size-3.5" />
+                  </span>
+                  <span className="text-xs font-medium">Add cluster</span>
                 </Link>
               </TooltipTrigger>
               <TooltipContent side="right">Add cluster</TooltipContent>

@@ -1,3 +1,4 @@
+import { CLUSTER_RAIL_WIDTH_PX } from "@/constants";
 import { ClusterDetails, HeaderList } from "@/types";
 import { defaultSkeletonRow, getEventStreamUrl } from "@/utils";
 
@@ -57,10 +58,10 @@ const CreateTable = <T extends ClusterDetails, C extends HeaderList>({
   const leftSize = useSidebarSize("left-sidebar");
   const getMaxWidth = () => {
     if(isMobile) {
-      return 44;
+      return CLUSTER_RAIL_WIDTH_PX;
     } else {
-      // 43 = the 44px cluster rail less its 1px shared border.
-      return 43 + leftSize.width;
+      // The rail less its 1px shared border.
+      return CLUSTER_RAIL_WIDTH_PX - 1 + leftSize.width;
     }
   };
 

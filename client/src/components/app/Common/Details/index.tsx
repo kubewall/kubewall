@@ -14,7 +14,7 @@ import { Events } from "../../Details/Events";
 import FourOFourError from "../../Errors/404Error";
 import { Loader } from "../../Loader";
 import { Overview } from "../../Details/Overview";
-import { DEPLOYMENT_ENDPOINT, PODS_ENDPOINT } from "@/constants";
+import { CLUSTER_RAIL_WIDTH_PX, DEPLOYMENT_ENDPOINT, PODS_ENDPOINT } from "@/constants";
 import PageWithTerminal from "../../Layout/PageWithTerminal";
 import { RootState } from "@/redux/store";
 import { Row } from "@tanstack/react-table";
@@ -153,9 +153,9 @@ const KwDetails = () => {
 
   const getMaxWidth = () => {
     if (isMobile) {
-      return 48;
+      return CLUSTER_RAIL_WIDTH_PX + 4;
     } else {
-      return 47 + leftSize.width;
+      return CLUSTER_RAIL_WIDTH_PX + 3 + leftSize.width;
     }
   };
 

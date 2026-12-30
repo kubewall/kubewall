@@ -46,7 +46,7 @@ const ConfigMapDetailsContainer = memo(function () {
                           </div>
                           {/* Tall (multi-line) values: pin the copy button to the
                               first line instead of centring it on the whole block. */}
-                          <div className={`shrink-0 invisible group-hover/item:visible flex justify-end pl-2 ${singleLine ? 'items-center' : 'items-start pt-1.5'}`}>
+                          <div className={`shrink-0 flex justify-end pl-2 ${singleLine ? 'items-center' : 'items-start pt-1.5'}`}>
                             <CopyToClipboard
                               val={data[key] || ''}
                               label={`Copy value of ${key}`}
