@@ -99,6 +99,44 @@ func TestEventProcessor_ProcessEvents(t *testing.T) {
 	})
 }
 
+func TestEventProcessor_ProcessEventsContinuesAfterPanic(t *testing.T) {
+	ep := NewEventCounter(time.Hour)
+	defer ep.ticker.Stop()
+
+	var calls []string
+	ep.AddEvent("panicking", func() {
+		calls = append(calls, "panicking")
+		panic("boom")
+	})
+	ep.AddEvent("healthy", func() {
+		calls = append(calls, "healthy")
+	})
+
+	assert.NotPanics(t, ep.processEvents)
+	assert.Equal(t, []string{"panicking", "healthy"}, calls)
+	assert.Empty(t, ep.events)
+}
+
+func TestEventProcessor_RunContinuesAfterCallbackPanic(t *testing.T) {
+	ep := NewEventCounter(5 * time.Millisecond)
+
+	var healthy atomic.Int32
+	ep.AddEvent("panicking", func() { panic("boom") })
+	ep.AddEvent("healthy", func() { healthy.Add(1) })
+
+	go ep.Run()
+	defer ep.Stop()
+
+	assert.Eventually(t, func() bool {
+		return healthy.Load() == 1
+	}, time.Second, 5*time.Millisecond, "healthy callback in the same batch should run")
+
+	ep.AddEvent("healthy-again", func() { healthy.Add(1) })
+	assert.Eventually(t, func() bool {
+		return healthy.Load() == 2
+	}, time.Second, 5*time.Millisecond, "event loop should keep processing future ticks")
+}
+
 func TestEventProcessor_MaxEvents(t *testing.T) {
 	t.Run("respect max events limit", func(t *testing.T) {
 		ep := NewEventCounter(10 * time.Millisecond)
