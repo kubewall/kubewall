@@ -4,6 +4,8 @@ import (
 	"container/list"
 	"sync"
 	"time"
+
+	"github.com/charmbracelet/log"
 )
 
 type eventEntry struct {
@@ -81,8 +83,19 @@ func (ec *EventProcessor) processEvents() {
 	ec.order.Init()
 	ec.mu.Unlock()
 	for i := range toProcess {
-		toProcess[i].fn()
+		ec.runEvent(toProcess[i])
 	}
+}
+
+// runEvent isolates each queued callback. One failing resource refresh must
+// not stop the shared ticker from delivering updates for every other stream.
+func (ec *EventProcessor) runEvent(entry eventEntry) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			log.Error("event callback panicked; skipping", "key", entry.key, "panic", recovered)
+		}
+	}()
+	entry.fn()
 }
 
 // Reset drops every queued event without running it.
