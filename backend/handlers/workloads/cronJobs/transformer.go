@@ -64,7 +64,7 @@ func TransConfigMapsItem(configMap appV1.CronJob) CronJobsList {
 		},
 		Status: Status{
 			Active:             len(configMap.Status.Active),
-			LastScheduleTime:   configMap.Status.LastSuccessfulTime,
+			LastScheduleTime:   configMap.Status.LastScheduleTime,
 			LastSuccessfulTime: configMap.Status.LastSuccessfulTime,
 		},
 	}
