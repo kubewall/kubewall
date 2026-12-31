@@ -46,7 +46,7 @@ func TransformPodList(pods []coreV1.Pod, podMetricsList *v1beta1.PodMetricsList)
 
 	for _, p := range pods {
 		item := TransformPodListItem(p)
-		if metrics, exists := podsMetricsMap[item.Name]; exists {
+		if metrics, exists := podsMetricsMap[podMetricKey(item.Namespace, item.Name)]; exists {
 			item.CPU = metrics["cpu"]
 			item.Memory = metrics["memory"]
 		}
@@ -61,6 +61,10 @@ func TransformPodList(pods []coreV1.Pod, podMetricsList *v1beta1.PodMetricsList)
 	return list
 }
 
+func podMetricKey(namespace, name string) string {
+	return namespace + "/" + name
+}
+
 func GetPodsMetrics(podMetrics *v1beta1.PodMetricsList) map[string]map[string]string {
 	podsMetrics := make(map[string]map[string]string)
 
@@ -69,7 +73,8 @@ func GetPodsMetrics(podMetrics *v1beta1.PodMetricsList) map[string]map[string]st
 	}
 
 	for _, podMetric := range podMetrics.Items {
-		podsMetrics[podMetric.Name] = make(map[string]string)
+		key := podMetricKey(podMetric.Namespace, podMetric.Name)
+		podsMetrics[key] = make(map[string]string)
 		// Initialize totals for CPU and memory usage
 		totalCPUUsage := resource.NewQuantity(0, resource.DecimalSI)
 		totalMemoryUsage := resource.NewQuantity(0, resource.BinarySI)
@@ -82,8 +87,8 @@ func GetPodsMetrics(podMetrics *v1beta1.PodMetricsList) map[string]map[string]st
 			totalCPUUsage.Add(cpuUsage)
 			totalMemoryUsage.Add(memoryUsage)
 		}
-		podsMetrics[podMetric.Name]["cpu"] = fmt.Sprintf("%f", totalCPUUsage.AsApproximateFloat64())
-		podsMetrics[podMetric.Name]["memory"] = fmt.Sprintf("%.2f", totalMemoryUsage.AsApproximateFloat64()/(1<<20))
+		podsMetrics[key]["cpu"] = fmt.Sprintf("%f", totalCPUUsage.AsApproximateFloat64())
+		podsMetrics[key]["memory"] = fmt.Sprintf("%.2f", totalMemoryUsage.AsApproximateFloat64()/(1<<20))
 	}
 	return podsMetrics
 }
