@@ -393,7 +393,7 @@ func accessControlRoutes(e *echo.Echo, appContainer container.Container) {
 func setCORSConfig(e *echo.Echo) {
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 		AllowCredentials:      true,
-		UnsafeAllowOriginFunc: reflectRequestOrigin,
+		UnsafeAllowOriginFunc: allowSameOriginRequest,
 		AllowHeaders: []string{
 			echo.HeaderConnection,
 			echo.HeaderContentType,
@@ -420,10 +420,7 @@ func setCORSConfig(e *echo.Echo) {
 			http.MethodTrace},
 		MaxAge: 86400,
 	}))
-}
-
-func reflectRequestOrigin(_ *echo.Context, origin string) (string, bool, error) {
-	return origin, true, nil
+	e.Use(rejectCrossOriginRequests)
 }
 
 func logRequest(_ *echo.Context, request middleware.RequestLoggerValues) error {
