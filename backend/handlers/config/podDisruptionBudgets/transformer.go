@@ -45,11 +45,11 @@ func TransformPodDisruptionBudget(items []policyV1.PodDisruptionBudget) []PodDis
 func TransformPodDisruptionBudgetItem(item policyV1.PodDisruptionBudget) PodDisruptionBudget {
 	var minAvailable string
 	if item.Spec.MinAvailable != nil {
-		minAvailable = item.Spec.MinAvailable.StrVal
+		minAvailable = item.Spec.MinAvailable.String()
 	}
 	var maxUnavailable string
 	if item.Spec.MaxUnavailable != nil {
-		minAvailable = item.Spec.MaxUnavailable.StrVal
+		maxUnavailable = item.Spec.MaxUnavailable.String()
 	}
 
 	return PodDisruptionBudget{
